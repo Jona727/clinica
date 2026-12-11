@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, Navigate, Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Calendar, Users, FileText, CreditCard, LogOut, UserCog, ShieldCheck, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Calendar, Users, FileText, CreditCard, LogOut, UserCog, ShieldCheck, Menu, X, Bot } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../hooks/useAuth';
 import { useInactivityLogout } from '../../hooks/useInactivityLogout';
@@ -19,6 +19,7 @@ const NAV_DASHBOARD: NavItem = { to: '/', label: 'Dashboard', icon: LayoutDashbo
 const NAV_ITEMS: NavItem[] = [
   { to: '/turnos', label: 'Turnos', icon: Calendar },
   { to: '/pacientes', label: 'Pacientes', icon: Users },
+  { to: '/asistente', label: 'Asistente', icon: Bot },
 ];
 
 // Recepción no tiene acceso a historias clínicas ni a la caja

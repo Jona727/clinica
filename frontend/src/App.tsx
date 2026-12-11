@@ -9,6 +9,7 @@ import { Pagos } from './pages/Pagos';
 import { Turnos } from './pages/Turnos';
 import { Usuarios } from './pages/Usuarios';
 import { Auditoria } from './pages/Auditoria';
+import { Asistente } from './pages/Asistente';
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
           <Route path="/pagos" element={<Pagos />} />
           <Route path="/usuarios" element={<Usuarios />} />
           <Route path="/auditoria" element={<Auditoria />} />
+          <Route path="/asistente" element={<Asistente />} />
           {/* Futuras rutas irán aquí */}
         </Route>
       </Routes>
