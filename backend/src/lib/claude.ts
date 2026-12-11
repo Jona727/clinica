@@ -14,4 +14,4 @@ export const getClaudeClient = (): Anthropic => {
   return client;
 };
 
-export const ASISTENTE_MODEL = 'claude-haiku-4-5-20251001';
+export const ASISTENTE_MODEL = 'claude-haiku-5-5';
