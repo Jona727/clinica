@@ -31,6 +31,7 @@ import pagosRoutes from './routes/pagos.routes';
 import usuariosRoutes from './routes/usuarios.routes';
 import auditoriaRoutes from './routes/auditoria.routes';
 import derivacionesRoutes from './routes/derivaciones.routes';
+import asistenteRoutes from './routes/asistente.routes';
 
 app.use('/api/auth', authRoutes);
 app.use('/api/pacientes', pacientesRoutes);
@@ -41,5 +42,6 @@ app.use('/api/pagos', pagosRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/auditoria', auditoriaRoutes);
 app.use('/api/derivaciones', derivacionesRoutes);
+app.use('/api/asistente', asistenteRoutes);
 
 export default app;
