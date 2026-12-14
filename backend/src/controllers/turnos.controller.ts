@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { EstadoTurno } from '@prisma/client';
 import { verifySudoPassword } from '../middlewares/sudo.middleware';
+import { validarDisponibilidadHoraria } from '../services/agenda.service';
 
 export const getTurnos = async (req: Request, res: Response) => {
   try {
@@ -59,7 +60,15 @@ export const createTurno = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'La hora de finalización debe ser estrictamente posterior a la hora de inicio.' });
     }
 
-    // 3. Control Exhaustivo: Validar Solapamientos
+    // 3. Control Exhaustivo: Respetar la disponibilidad horaria del profesional
+    if (!esSobreturno) {
+      const errorDisponibilidad = await validarDisponibilidadHoraria(profesionalId, inicio, fin);
+      if (errorDisponibilidad) {
+        return res.status(400).json({ message: errorDisponibilidad });
+      }
+    }
+
+    // 4. Control Exhaustivo: Validar Solapamientos
     if (!esSobreturno) {
       const solapamiento = await prisma.turno.findFirst({
         where: {
@@ -97,11 +106,12 @@ export const createTurno = async (req: Request, res: Response) => {
 
 export const updateEstadoTurno = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = req.params as { id: string };
     const { estado } = req.body; // EstadoTurno
     const sudoPassword = req.headers['x-sudo-password'] as string;
+    const centroMedicoId = req.user?.centroMedicoId;
 
-    const turnoExistente = await prisma.turno.findUnique({ where: { id } });
+    const turnoExistente = await prisma.turno.findFirst({ where: { id, paciente: { centroMedicoId } } });
     if (!turnoExistente) return res.status(404).json({ message: 'Turno no encontrado' });
 
     // Validar lógicamente que no se finalice un turno futuro
@@ -134,10 +144,11 @@ export const updateEstadoTurno = async (req: Request, res: Response) => {
 
 export const updateTurno = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = req.params as { id: string };
     const { fechaHoraInicio, fechaHoraFin, esSobreturno, motivoConsulta } = req.body;
+    const centroMedicoId = req.user?.centroMedicoId;
 
-    const turnoExistente = await prisma.turno.findUnique({ where: { id } });
+    const turnoExistente = await prisma.turno.findFirst({ where: { id, paciente: { centroMedicoId } } });
     if (!turnoExistente) return res.status(404).json({ message: 'Turno no encontrado' });
 
     const inicio = fechaHoraInicio ? new Date(fechaHoraInicio) : turnoExistente.fechaHoraInicio;
@@ -157,9 +168,14 @@ export const updateTurno = async (req: Request, res: Response) => {
       }
     }
 
-    // 3. Control Exhaustivo: Validar Solapamientos (Ignorando a sí mismo)
+    // 3. Control Exhaustivo: Respetar la disponibilidad horaria y validar Solapamientos (ignorando a sí mismo)
     const evaluarSobreturno = esSobreturno !== undefined ? esSobreturno : turnoExistente.esSobreturno;
     if (!evaluarSobreturno) {
+      const errorDisponibilidad = await validarDisponibilidadHoraria(turnoExistente.profesionalId, inicio, fin);
+      if (errorDisponibilidad) {
+        return res.status(400).json({ message: errorDisponibilidad });
+      }
+
       const solapamiento = await prisma.turno.findFirst({
         where: {
           profesionalId: turnoExistente.profesionalId,
@@ -196,21 +212,12 @@ export const updateTurno = async (req: Request, res: Response) => {
 
 export const deleteTurno = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
-    const sudoPassword = req.headers['x-sudo-password'] as string;
+    const { id } = req.params as { id: string };
+    const centroMedicoId = req.user?.centroMedicoId;
 
-    const turnoExistente = await prisma.turno.findUnique({ where: { id } });
+    // La contraseña ya fue verificada por sudoMiddleware antes de llegar acá.
+    const turnoExistente = await prisma.turno.findFirst({ where: { id, paciente: { centroMedicoId } } });
     if (!turnoExistente) return res.status(404).json({ message: 'Turno no encontrado' });
-
-    // Validar si intenta eliminar un turno finalizado (operación crítica)
-    if (turnoExistente.estado === 'FINALIZADO') {
-      const userId = req.user?.usuarioId;
-      if (!userId) return res.status(401).json({ message: 'No autenticado' });
-      const result = await verifySudoPassword(userId, sudoPassword);
-      if (!result.valid) {
-        return res.status(403).json({ message: result.reason, detail: result.detail });
-      }
-    }
 
     await prisma.turno.delete({ where: { id } });
     res.json({ message: 'Turno eliminado correctamente' });
