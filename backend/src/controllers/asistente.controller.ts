@@ -139,6 +139,18 @@ export const chat = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Falta el mensaje' });
     }
 
+    // Los bloques "thinking" que devuelve el modelo vienen firmados contra
+    // el system prompt exacto de ese pedido (que incluye la hora actual, y
+    // cambia en cada mensaje). Si se reenvía tal cual en un pedido nuevo, la
+    // API los rechaza por firma inválida. Como no traen contenido visible
+    // (están vacíos), se pueden sacar sin perder nada antes de continuar
+    // la conversación.
+    const mensajesSinThinking: Anthropic.MessageParam[] = mensajes.map(m =>
+      m.role === 'assistant' && Array.isArray(m.content)
+        ? { ...m, content: m.content.filter((b: any) => b.type !== 'thinking') }
+        : m
+    );
+
     let client: Anthropic;
     try {
       client = getClaudeClient();
@@ -172,7 +184,7 @@ Reglas:
 - No podés eliminar turnos ni pacientes de forma definitiva, ni tocar pagos o historias clínicas — eso se hace desde las pantallas del sistema, no por acá.
 - Si una herramienta devuelve un error, explicáselo al usuario en criollo, no repitas el mensaje técnico tal cual.`;
 
-    const historial: Anthropic.MessageParam[] = [...mensajes];
+    const historial: Anthropic.MessageParam[] = [...mensajesSinThinking];
 
     for (let i = 0; i < MAX_IDAS_Y_VUELTAS; i++) {
       const respuesta = await client.messages.create({
