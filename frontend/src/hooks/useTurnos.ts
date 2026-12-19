@@ -1,14 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../services/api';
 
-export const useTurnos = () => {
+export const useTurnos = (rango?: { fechaInicio?: string; fechaFin?: string }) => {
   const queryClient = useQueryClient();
 
   const query = useQuery({
-    queryKey: ['turnos'],
+    queryKey: ['turnos', rango?.fechaInicio, rango?.fechaFin],
     queryFn: async () => {
-      // Idealmente podríamos pasar params ?fechaInicio=&fechaFin=
-      const { data } = await api.get('/turnos');
+      const { data } = await api.get('/turnos', { params: rango });
       return data;
     },
   });

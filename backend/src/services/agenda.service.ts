@@ -94,6 +94,10 @@ export const listarTurnos = async (centroMedicoId: string, filtros: { profesiona
 
 export const crearTurno = async (centroMedicoId: string, data: {
   pacienteId: string; profesionalId: string; fechaHoraInicio: string; fechaHoraFin: string; motivoConsulta?: string;
+  // Un sobreturno se agenda a propósito fuera de la disponibilidad horaria
+  // configurada o superpuesto a otro turno (lo usa la pantalla de Turnos,
+  // nunca el asistente de IA, que no expone este campo en su herramienta).
+  esSobreturno?: boolean;
 }) => {
   const [paciente, profesional] = await Promise.all([
     prisma.paciente.findFirst({ where: { id: data.pacienteId, centroMedicoId } }),
@@ -110,17 +114,19 @@ export const crearTurno = async (centroMedicoId: string, data: {
   if (inicio < ahora) throw new ErrorDeAgenda('No se pueden agendar turnos en el pasado.');
   if (fin <= inicio) throw new ErrorDeAgenda('La hora de fin debe ser posterior a la de inicio.');
 
-  const errorDisponibilidad = await validarDisponibilidadHoraria(data.profesionalId, inicio, fin);
-  if (errorDisponibilidad) throw new ErrorDeAgenda(errorDisponibilidad);
+  if (!data.esSobreturno) {
+    const errorDisponibilidad = await validarDisponibilidadHoraria(data.profesionalId, inicio, fin);
+    if (errorDisponibilidad) throw new ErrorDeAgenda(errorDisponibilidad);
 
-  const solapamiento = await prisma.turno.findFirst({
-    where: {
-      profesionalId: data.profesionalId,
-      estado: { notIn: ['CANCELADO', 'AUSENTE'] },
-      AND: [{ fechaHoraInicio: { lt: fin } }, { fechaHoraFin: { gt: inicio } }]
-    }
-  });
-  if (solapamiento) throw new ErrorDeAgenda('Ese horario se solapa con otro turno ya agendado para ese profesional.');
+    const solapamiento = await prisma.turno.findFirst({
+      where: {
+        profesionalId: data.profesionalId,
+        estado: { notIn: ['CANCELADO', 'AUSENTE'] },
+        AND: [{ fechaHoraInicio: { lt: fin } }, { fechaHoraFin: { gt: inicio } }]
+      }
+    });
+    if (solapamiento) throw new ErrorDeAgenda('Ese horario se solapa con otro turno ya agendado para ese profesional.');
+  }
 
   return prisma.turno.create({
     data: {
@@ -128,6 +134,7 @@ export const crearTurno = async (centroMedicoId: string, data: {
       profesionalId: data.profesionalId,
       fechaHoraInicio: inicio,
       fechaHoraFin: fin,
+      esSobreturno: data.esSobreturno || false,
       motivoConsulta: data.motivoConsulta
     },
     include: {

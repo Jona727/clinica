@@ -44,7 +44,8 @@ export const getPacientes = async (req: Request, res: Response) => {
           ]
         } : {})
       },
-      orderBy: { apellido: 'asc' }
+      orderBy: { apellido: 'asc' },
+      take: 200
     });
 
     res.json(pacientes.map(p => ocultarAntecedentesSiCorresponde(p, req.user?.rol)));

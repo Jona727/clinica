@@ -48,8 +48,10 @@ const FECHA_HOY = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'nume
 
 export const Dashboard = () => {
   const [fraseDelDia, setFraseDelDia] = useState(FRASES_INSPIRACIONALES[0]);
-  const { pacientes } = usePacientes();
-  const { turnos } = useTurnos();
+  const { pacientes, isLoading: cargandoPacientes, error: errorPacientes } = usePacientes();
+  const { turnos, isLoading: cargandoTurnos, error: errorTurnos } = useTurnos();
+  const cargando = cargandoPacientes || cargandoTurnos;
+  const hayError = errorPacientes || errorTurnos;
 
   useEffect(() => {
     const fraseAleatoria = FRASES_INSPIRACIONALES[Math.floor(Math.random() * FRASES_INSPIRACIONALES.length)];
@@ -106,19 +108,26 @@ export const Dashboard = () => {
       </div>
 
       {/* Franja "de un vistazo": números editoriales, sin el cliché de icono-en-círculo */}
+      {hayError && (
+        <div className="bg-red-50 text-red-600 p-3 rounded-xl text-sm font-medium border border-red-100">
+          No se pudieron cargar algunos datos del panel. Probá recargar la página.
+        </div>
+      )}
       <div className="surface p-2">
         <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-warm-100">
           <div className="p-6">
             <p className="eyebrow">Pacientes</p>
-            <p className="font-serif text-4xl text-warm-900 mt-2">{pacientes.length}</p>
+            <p className="font-serif text-4xl text-warm-900 mt-2">{cargando ? '—' : pacientes.length}</p>
           </div>
           <div className="p-6">
             <p className="eyebrow">Turnos de hoy</p>
-            <p className="font-serif text-4xl text-brand-700 mt-2">{turnosHoy.length}</p>
+            <p className="font-serif text-4xl text-brand-700 mt-2">{cargando ? '—' : turnosHoy.length}</p>
           </div>
           <div className="p-6">
             <p className="eyebrow">Próximo turno</p>
-            {proximoTurno ? (
+            {cargando ? (
+              <p className="font-serif text-2xl text-warm-300 mt-2">—</p>
+            ) : proximoTurno ? (
               <div className="mt-2">
                 <p className="font-serif text-2xl text-warm-900 leading-none">
                   {new Date(proximoTurno.fechaHoraInicio).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} hs

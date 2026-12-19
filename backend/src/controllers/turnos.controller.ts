@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { EstadoTurno } from '@prisma/client';
 import { verifySudoPassword } from '../middlewares/sudo.middleware';
-import { validarDisponibilidadHoraria } from '../services/agenda.service';
+import { validarDisponibilidadHoraria, crearTurno as crearTurnoCompartido, ErrorDeAgenda } from '../services/agenda.service';
 
 export const getTurnos = async (req: Request, res: Response) => {
   try {
@@ -28,7 +28,8 @@ export const getTurnos = async (req: Request, res: Response) => {
         pago: true,
         evolucion: { select: { id: true } }
       },
-      orderBy: { fechaHoraInicio: 'asc' }
+      orderBy: { fechaHoraInicio: 'asc' },
+      take: 200
     });
 
     res.json(turnos);
@@ -46,71 +47,22 @@ export const createTurno = async (req: Request, res: Response) => {
     if (!profesionalId) {
       return res.status(400).json({ message: 'Error: No se pudo identificar al profesional (profesionalId es requerido).' });
     }
-
-    const [pacienteValido, profesionalValido] = await Promise.all([
-      prisma.paciente.findFirst({ where: { id: pacienteId, centroMedicoId } }),
-      prisma.profesional.findFirst({ where: { id: profesionalId, usuario: { centroMedicoId } } })
-    ]);
-    if (!pacienteValido) {
-      return res.status(404).json({ message: 'No encuentro ese paciente en tu centro médico.' });
-    }
-    if (!profesionalValido) {
-      return res.status(404).json({ message: 'No encuentro ese profesional en tu centro médico.' });
+    if (!centroMedicoId) {
+      return res.status(401).json({ message: 'No autenticado' });
     }
 
-    const inicio = new Date(fechaHoraInicio);
-    const fin = new Date(fechaHoraFin);
-    const ahora = new Date();
-
-    // 1. Control Exhaustivo: No permitir turnos en el pasado
-    if (inicio < ahora) {
-      return res.status(400).json({ message: 'No se pueden agendar turnos con fecha u hora vencida (en el pasado).' });
-    }
-
-    // 2. Control Exhaustivo: Lógica de tiempo (Fin > Inicio)
-    if (fin <= inicio) {
-      return res.status(400).json({ message: 'La hora de finalización debe ser estrictamente posterior a la hora de inicio.' });
-    }
-
-    // 3. Control Exhaustivo: Respetar la disponibilidad horaria del profesional
-    if (!esSobreturno) {
-      const errorDisponibilidad = await validarDisponibilidadHoraria(profesionalId, inicio, fin);
-      if (errorDisponibilidad) {
-        return res.status(400).json({ message: errorDisponibilidad });
-      }
-    }
-
-    // 4. Control Exhaustivo: Validar Solapamientos
-    if (!esSobreturno) {
-      const solapamiento = await prisma.turno.findFirst({
-        where: {
-          profesionalId,
-          estado: { notIn: ['CANCELADO', 'AUSENTE'] },
-          AND: [
-            { fechaHoraInicio: { lt: fin } },
-            { fechaHoraFin: { gt: inicio } }
-          ]
-        }
-      });
-
-      if (solapamiento) {
-        return res.status(400).json({ message: 'Incompatibilidad de agenda: El horario seleccionado se solapa con otro turno confirmado.' });
-      }
-    }
-
-    const turno = await prisma.turno.create({
-      data: {
-        pacienteId,
-        profesionalId,
-        fechaHoraInicio: inicio,
-        fechaHoraFin: fin,
-        esSobreturno: esSobreturno || false,
-        motivoConsulta
-      }
+    // Misma lógica (validación de pertenencia al centro médico, horario y
+    // solapamientos) que usa el asistente de IA para crear turnos — un
+    // solo lugar donde vive esta regla de negocio.
+    const turno = await crearTurnoCompartido(centroMedicoId, {
+      pacienteId, profesionalId, fechaHoraInicio, fechaHoraFin, motivoConsulta, esSobreturno
     });
 
     res.status(201).json(turno);
   } catch (error) {
+    if (error instanceof ErrorDeAgenda) {
+      return res.status(400).json({ message: error.message });
+    }
     console.error('Error creando turno:', error);
     res.status(500).json({ message: 'Error al crear turno' });
   }

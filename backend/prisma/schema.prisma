@@ -63,6 +63,8 @@ model Usuario {
   auditorias      AuditoriaLog[]
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
+
+  @@index([centroMedicoId])
 }
 
 model Profesional {
@@ -115,6 +117,9 @@ model Paciente {
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
+  // No hace falta un @@index([centroMedicoId]) aparte: el @@unique de
+  // abajo ya arranca por esa columna, así que Postgres lo puede usar para
+  // filtrar solo por centro médico también (regla del prefijo izquierdo).
   @@unique([centroMedicoId, dni])
 }
 
@@ -135,6 +140,10 @@ model Turno {
   pago            Pago?
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
+
+  @@index([pacienteId])
+  @@index([profesionalId])
+  @@index([fechaHoraInicio])
 }
 
 model EvolucionClinica {
@@ -159,6 +168,8 @@ model EvolucionClinica {
   
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
+
+  @@index([pacienteId])
 }
 
 model Derivacion {
@@ -174,6 +185,8 @@ model Derivacion {
   adjunto                String?
 
   createdAt              DateTime     @default(now())
+
+  @@index([pacienteId])
 }
 
 model Pago {
@@ -190,8 +203,11 @@ model Pago {
   estado          EstadoPago   @default(PAGADO)
   comprobanteNro  String?
   observaciones   String?
-  
+
   createdAt       DateTime     @default(now())
+
+  @@index([pacienteId])
+  @@index([createdAt])
 }
 
 model AuditoriaLog {
@@ -204,4 +220,7 @@ model AuditoriaLog {
   detalles    String?
   ipAddress   String?
   createdAt   DateTime @default(now())
+
+  @@index([usuarioId])
+  @@index([createdAt])
 }

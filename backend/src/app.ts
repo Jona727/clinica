@@ -8,8 +8,18 @@ dotenv.config();
 
 const app = express();
 
+// Hostinger (y Render) corren la app detrás de un proxy inverso: sin esto,
+// req.ip devuelve la IP interna del proxy en vez de la del usuario real,
+// lo que rompe tanto el rate limiting por IP como la IP guardada en
+// AuditoriaLog.
+app.set('trust proxy', 1);
+
 // Middlewares
-app.use(cors());
+// Frontend y backend viven en el mismo origen en producción (el backend
+// sirve el build del frontend), así que no hace falta CORS abierto. Si se
+// configura FRONTEND_URL (por ejemplo para desarrollo con Vite en otro
+// puerto, o un frontend en otro dominio), se restringe a ese origen.
+app.use(cors(process.env.FRONTEND_URL ? { origin: process.env.FRONTEND_URL } : undefined));
 app.use(express.json());
 // Los adjuntos de historias clínicas son confidenciales: se sirven solo vía
 // /api/historias-clinicas/adjuntos/:filename (requiere login y respeta las

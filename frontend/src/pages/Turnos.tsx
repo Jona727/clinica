@@ -18,8 +18,9 @@ export const Turnos = () => {
   const calendarRef = useRef<FullCalendar>(null);
   const [currentView, setCurrentView] = useState('timeGridWeek');
   const [rangeLabel, setRangeLabel] = useState('');
+  const [rangoVisible, setRangoVisible] = useState<{ fechaInicio?: string; fechaFin?: string }>({});
 
-  const { turnos, isLoading, createTurno, updateTurno, deleteTurno, updateEstadoTurno } = useTurnos();
+  const { turnos, isLoading, error, createTurno, updateTurno, deleteTurno, updateEstadoTurno } = useTurnos(rangoVisible);
   const { pacientes } = usePacientes();
   const { profesionales } = useProfesionales();
 
@@ -203,7 +204,7 @@ export const Turnos = () => {
         toast.success('Estado actualizado a ' + nuevoEstado);
       } catch (error: any) {
         if (error.response?.data?.message === 'SUDO_REQUIRED' || error.response?.data?.message === 'SUDO_INVALID') {
-          const pwd = window.prompt(`🔒 ACCIÓN CRÍTICA\n\n${error.response.data.detail}\n\nIngresa tu contraseña para autorizar:`);
+          const pwd = await promptSudo(error.response.data.detail);
           if (pwd) {
             try {
               await updateEstadoTurno({ id: selectedTurnoId, estado: nuevoEstado, sudoPassword: pwd });
@@ -260,6 +261,8 @@ export const Turnos = () => {
       <div className="surface p-6 flex-1 min-h-0 overflow-hidden custom-calendar-theme">
         {isLoading ? (
           <div className="h-full flex items-center justify-center text-warm-400 text-sm">Cargando agenda...</div>
+        ) : error ? (
+          <div className="h-full flex items-center justify-center text-red-500 text-sm">Error al cargar la agenda</div>
         ) : (
           <FullCalendar
             ref={calendarRef}
@@ -273,7 +276,10 @@ export const Turnos = () => {
             eventDrop={handleEventDrop}
             dateClick={handleDateClick}
             eventClick={handleEventClick}
-            datesSet={(arg) => setRangeLabel(arg.view.title)}
+            datesSet={(arg) => {
+              setRangeLabel(arg.view.title);
+              setRangoVisible({ fechaInicio: arg.start.toISOString(), fechaFin: arg.end.toISOString() });
+            }}
             slotMinTime="08:00:00"
             slotMaxTime="20:00:00"
             allDaySlot={false}

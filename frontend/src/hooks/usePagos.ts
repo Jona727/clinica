@@ -36,7 +36,7 @@ export const usePagos = (filtros?: { fechaInicio?: string, fechaFin?: string }) 
   });
 
   return {
-    pagos,
+    pagos: pagos || [],
     isLoading,
     error,
     createPago,

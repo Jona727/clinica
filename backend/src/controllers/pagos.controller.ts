@@ -101,7 +101,8 @@ export const getPagos = async (req: Request, res: Response) => {
         paciente: { select: { nombre: true, apellido: true, dni: true } },
         turno: { select: { fechaHoraInicio: true, profesional: { select: { nombre: true, apellido: true } } } }
       },
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: 'desc' },
+      take: 200
     });
 
     res.json(pagos);

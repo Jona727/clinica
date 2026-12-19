@@ -224,6 +224,25 @@ Reglas:
     res.json({ mensaje: 'No pude completar la acción en varios intentos. Probá reformular el pedido.', historial });
   } catch (error: any) {
     console.error('Error en asistente:', error);
+
+    // Distinguimos los errores típicos de la API de Anthropic para no mostrar
+    // siempre el mismo mensaje genérico, sea cual sea la causa real.
+    if (error instanceof Anthropic.RateLimitError) {
+      return res.status(429).json({ message: 'El asistente está recibiendo muchos mensajes en este momento. Esperá un minuto y volvé a intentar.' });
+    }
+    if (error instanceof Anthropic.OverloadedError) {
+      return res.status(503).json({ message: 'El servicio de IA está temporalmente sobrecargado. Probá de nuevo en unos segundos.' });
+    }
+    if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
+      return res.status(503).json({ message: 'El asistente no está disponible (problema de configuración del servidor). Avisale al administrador.' });
+    }
+    if (error instanceof Anthropic.APIConnectionError) {
+      return res.status(503).json({ message: 'No se pudo conectar con el servicio de IA. Probá de nuevo en unos segundos.' });
+    }
+    if (error instanceof Anthropic.BadRequestError) {
+      return res.status(400).json({ message: 'El asistente no pudo procesar ese mensaje. Probá reformularlo o iniciá una conversación nueva.' });
+    }
+
     res.status(500).json({ message: 'Error al procesar el mensaje del asistente' });
   }
 };
