@@ -102,7 +102,7 @@ export const AsistenteWidget = () => {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end">
+    <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end">
       {isOpen && (
         <div className="mb-3 w-[min(92vw,380px)] h-[min(70vh,560px)] bg-white rounded-2xl shadow-2xl border border-warm-200 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
           <div className="px-4 py-3 border-b border-warm-100 bg-warm-900 text-white flex items-center justify-between shrink-0">

@@ -6,11 +6,16 @@ import { prisma } from '../lib/prisma';
 export const getHistorialPaciente = async (req: Request, res: Response) => {
   try {
     const { pacienteId } = req.params as { pacienteId: string };
-    const { rol, profesionalId } = req.user!;
+    const { rol, profesionalId, centroMedicoId } = req.user!;
 
     // Regla de Negocio: Recepción no puede ver historias clínicas
     if (rol === 'RECEPCION') {
       return res.status(403).json({ message: 'Acceso denegado: Confidencialidad médica' });
+    }
+
+    const paciente = await prisma.paciente.findFirst({ where: { id: pacienteId, centroMedicoId } });
+    if (!paciente) {
+      return res.status(404).json({ message: 'Paciente no encontrado' });
     }
 
     let whereClause: any = { pacienteId };
@@ -44,12 +49,18 @@ export const getHistorialPaciente = async (req: Request, res: Response) => {
 export const createEvolucion = async (req: Request, res: Response) => {
   try {
     const { pacienteId, turnoId, motivoConsulta, notaClinica, diagnostico, planTratamiento, esConfidencial } = req.body;
-    
+
     const rol = req.user?.rol;
     const profesionalId = req.user?.profesionalId;
+    const centroMedicoId = req.user?.centroMedicoId;
 
     if (!profesionalId || (rol !== 'PROFESIONAL' && rol !== 'ADMIN')) {
       return res.status(403).json({ message: 'Solo los perfiles profesionales autorizados pueden crear evoluciones' });
+    }
+
+    const paciente = await prisma.paciente.findFirst({ where: { id: pacienteId, centroMedicoId } });
+    if (!paciente) {
+      return res.status(404).json({ message: 'Paciente no encontrado' });
     }
 
     let adjuntosPaths: string[] = [];

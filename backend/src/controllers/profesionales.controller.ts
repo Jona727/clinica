@@ -60,6 +60,13 @@ export const updateDisponibilidad = async (req: Request, res: Response) => {
        return res.status(403).json({ message: 'Acceso denegado' });
     }
 
+    const profesional = await prisma.profesional.findFirst({
+      where: { id, usuario: { centroMedicoId: req.user?.centroMedicoId } }
+    });
+    if (!profesional) {
+      return res.status(404).json({ message: 'Profesional no encontrado' });
+    }
+
     // Borramos disponibilidades anteriores y creamos las nuevas (transacción)
     await prisma.$transaction([
       prisma.disponibilidadHoraria.deleteMany({ where: { profesionalId: id } }),

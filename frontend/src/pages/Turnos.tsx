@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { useTurnos } from '../hooks/useTurnos';
 import { usePacientes } from '../hooks/usePacientes';
+import { useProfesionales } from '../hooks/useProfesionales';
 import { promptSudo } from '../utils/sudoPrompt';
 import api from '../services/api';
 
@@ -20,12 +21,14 @@ export const Turnos = () => {
 
   const { turnos, isLoading, createTurno, updateTurno, deleteTurno, updateEstadoTurno } = useTurnos();
   const { pacientes } = usePacientes();
+  const { profesionales } = useProfesionales();
 
   const { data: miPerfil } = useQuery({
     queryKey: ['auth', 'me'],
     queryFn: async () => (await api.get('/auth/me')).data,
   });
   const duracionTurnoMin = miPerfil?.profesional?.duracionTurnoMin || 45;
+  const miProfesionalId = miPerfil?.profesional?.id || '';
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'create' | 'view' | 'edit'>('create');
@@ -81,7 +84,7 @@ export const Turnos = () => {
 
     setFormData({
       pacienteId: '',
-      profesionalId: '',
+      profesionalId: miProfesionalId,
       fechaInicio: startDate.toISOString().split('T')[0],
       horaInicio: startDate.toTimeString().slice(0, 5),
       fechaFin: endDate.toISOString().split('T')[0],
@@ -247,7 +250,7 @@ export const Turnos = () => {
 
         <button onClick={() => {
           setModalMode('create');
-          setFormData({ pacienteId: '', profesionalId: '', fechaInicio: '', horaInicio: '', fechaFin: '', horaFin: '', estado: 'PROGRAMADO', esSobreturno: false, motivoConsulta: '', turnoId: '', evolucion: null });
+          setFormData({ pacienteId: '', profesionalId: miProfesionalId, fechaInicio: '', horaInicio: '', fechaFin: '', horaFin: '', estado: 'PROGRAMADO', esSobreturno: false, motivoConsulta: '', turnoId: '', evolucion: null });
           setIsModalOpen(true);
         }} className="btn-primary">
           <Plus className="w-4 h-4" /> Nuevo Turno
@@ -299,6 +302,14 @@ export const Turnos = () => {
                     <select required disabled={modalMode === 'view'} className="field-input" value={formData.pacienteId} onChange={e => setFormData({...formData, pacienteId: e.target.value})}>
                       <option value="">Seleccione un paciente...</option>
                       {pacientes?.map((p: any) => (<option key={p.id} value={p.id}>{p.nombre} {p.apellido} - DNI: {p.dni}</option>))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="field-label flex items-center gap-2"><User className="w-4 h-4 text-brand-500"/> Profesional</label>
+                    <select required disabled={modalMode === 'view'} className="field-input" value={formData.profesionalId} onChange={e => setFormData({...formData, profesionalId: e.target.value})}>
+                      <option value="">Seleccione un profesional...</option>
+                      {profesionales?.map((p: any) => (<option key={p.id} value={p.id}>{p.nombre} {p.apellido} - {p.especialidad}</option>))}
                     </select>
                   </div>
 

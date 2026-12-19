@@ -41,9 +41,21 @@ export const createTurno = async (req: Request, res: Response) => {
   try {
     const { pacienteId, fechaHoraInicio, fechaHoraFin, esSobreturno, motivoConsulta } = req.body;
     const profesionalId = req.body.profesionalId || req.user?.profesionalId;
+    const centroMedicoId = req.user?.centroMedicoId;
 
     if (!profesionalId) {
       return res.status(400).json({ message: 'Error: No se pudo identificar al profesional (profesionalId es requerido).' });
+    }
+
+    const [pacienteValido, profesionalValido] = await Promise.all([
+      prisma.paciente.findFirst({ where: { id: pacienteId, centroMedicoId } }),
+      prisma.profesional.findFirst({ where: { id: profesionalId, usuario: { centroMedicoId } } })
+    ]);
+    if (!pacienteValido) {
+      return res.status(404).json({ message: 'No encuentro ese paciente en tu centro médico.' });
+    }
+    if (!profesionalValido) {
+      return res.status(404).json({ message: 'No encuentro ese profesional en tu centro médico.' });
     }
 
     const inicio = new Date(fechaHoraInicio);
