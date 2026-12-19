@@ -11,8 +11,8 @@ export const registrarCobro = async (req: Request, res: Response) => {
     }
 
     // Validaciones estrictas del Turno
-    const turno = await prisma.turno.findUnique({
-      where: { id: turnoId },
+    const turno = await prisma.turno.findFirst({
+      where: { id: turnoId, paciente: { centroMedicoId: req.user?.centroMedicoId } },
       include: { pago: true }
     });
 

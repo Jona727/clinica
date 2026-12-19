@@ -1,6 +1,17 @@
 ﻿import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
+
+// Nombre de archivo final: UUID + extensión fija según el mimetype validado.
+// Se ignora por completo el nombre original (podría traer "../" u otros
+// caracteres pensados para escribir fuera de la carpeta de uploads).
+const EXTENSION_POR_MIMETYPE: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/gif': '.gif',
+  'application/pdf': '.pdf'
+};
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -11,13 +22,13 @@ const storage = multer.diskStorage({
     cb(null, uploadPath);
   },
   filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, uniqueSuffix + '-' + file.originalname.replace(/\s+/g, '_'));
+    const extension = EXTENSION_POR_MIMETYPE[file.mimetype] || '';
+    cb(null, `${crypto.randomUUID()}${extension}`);
   }
 });
 
 const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
-  const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'];
+  const allowedMimeTypes = Object.keys(EXTENSION_POR_MIMETYPE);
   if (allowedMimeTypes.includes(file.mimetype)) {
     cb(null, true);
   } else {

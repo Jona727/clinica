@@ -12,6 +12,22 @@ const ocultarAntecedentesSiCorresponde = (paciente: any, rol?: string) => {
   return resto;
 };
 
+// Whitelist explícita de campos editables del paciente: evita que el body
+// de la petición pueda pisar campos que no debería (como "id" o
+// "centroMedicoId") simplemente mandándolos en el pedido.
+const CAMPOS_PACIENTE_PERMITIDOS = [
+  'nombre', 'apellido', 'dni', 'telefono', 'email', 'direccion',
+  'coberturaMedica', 'numeroAfiliado', 'fechaNacimiento', 'antecedentes'
+] as const;
+
+const tomarCamposPermitidos = (body: any): any => {
+  const data: Record<string, any> = {};
+  for (const campo of CAMPOS_PACIENTE_PERMITIDOS) {
+    if (body[campo] !== undefined) data[campo] = body[campo];
+  }
+  return data;
+};
+
 export const getPacientes = async (req: Request, res: Response) => {
   try {
     const { search } = req.query;
@@ -63,7 +79,7 @@ export const getPacienteById = async (req: Request, res: Response) => {
 export const createPaciente = async (req: Request, res: Response) => {
   try {
     const centroMedicoId = req.user?.centroMedicoId!;
-    const pacienteData = { ...req.body };
+    const pacienteData = tomarCamposPermitidos(req.body);
 
     // Recepción no puede cargar antecedentes clínicos, ni siquiera armando
     // el pedido a mano: se ignora cualquier valor que mande para ese campo.
@@ -97,7 +113,7 @@ export const updatePaciente = async (req: Request, res: Response) => {
   try {
     const { id } = req.params as { id: string };
     const centroMedicoId = req.user?.centroMedicoId!;
-    const pacienteData = { ...req.body };
+    const pacienteData = tomarCamposPermitidos(req.body);
 
     if (req.user?.rol === 'RECEPCION') {
       delete pacienteData.antecedentes;
