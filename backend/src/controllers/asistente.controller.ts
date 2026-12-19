@@ -50,6 +50,18 @@ const TOOLS: Anthropic.Tool[] = [
     }
   },
   {
+    name: 'resumen_agenda_dia',
+    description: 'Da un resumen de la agenda de un día puntual para un profesional: lista de turnos (hora, paciente, estado) y los huecos libres dentro de su horario de atención configurado. Usalo para pedidos como "¿cómo está mi agenda de mañana?" o "¿qué huecos libres tengo el jueves?".',
+    input_schema: {
+      type: 'object',
+      properties: {
+        fecha: { type: 'string', description: 'Fecha a resumir, formato AAAA-MM-DD' },
+        profesionalId: { type: 'string', description: 'Opcional: si no se da, se usa el profesional que está hablando' }
+      },
+      required: ['fecha']
+    }
+  },
+  {
     name: 'crear_turno',
     description: 'Agenda un turno nuevo para un paciente con un profesional. Respeta la disponibilidad horaria configurada y no permite solapamientos.',
     input_schema: {
@@ -102,6 +114,11 @@ const ejecutarHerramienta = async (
       return agenda.listarProfesionales(ctx.centroMedicoId);
     case 'listar_turnos':
       return agenda.listarTurnos(ctx.centroMedicoId, input);
+    case 'resumen_agenda_dia': {
+      const profesionalId = input.profesionalId || ctx.profesionalId;
+      if (!profesionalId) throw new ErrorDeAgenda('Necesito saber de qué profesional querés el resumen (no tenés uno asociado a tu usuario) — consultá listar_profesionales y pasame el profesionalId.');
+      return agenda.resumenAgendaDia(ctx.centroMedicoId, profesionalId, input.fecha);
+    }
     case 'crear_turno':
       return agenda.crearTurno(ctx.centroMedicoId, input);
     case 'reprogramar_turno':
