@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Send, User, RotateCcw, X } from 'lucide-react';
+import { Bot, Send, User, RotateCcw, X, Mic } from 'lucide-react';
 import { useAsistente } from '../hooks/useAsistente';
 import toast from 'react-hot-toast';
 
@@ -27,17 +27,54 @@ const SUGERENCIAS = [
   '¿Cómo está mi agenda de hoy? ¿Hay huecos libres?',
 ];
 
+const SpeechRecognitionClass =
+  typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+
 export const AsistenteWidget = () => {
   const [isOpen, setIsOpen] = useState(false);
   const { historial, enviarMensaje, isLoading, reiniciar } = useAsistente();
   const [texto, setTexto] = useState('');
+  const [escuchando, setEscuchando] = useState(false);
   const contenedorRef = useRef<HTMLDivElement>(null);
+  const recognitionRef = useRef<any>(null);
 
   const mensajes = extraerMensajesVisibles(historial);
 
   useEffect(() => {
     if (isOpen) contenedorRef.current?.scrollTo({ top: contenedorRef.current.scrollHeight, behavior: 'smooth' });
   }, [mensajes.length, isLoading, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) recognitionRef.current?.stop();
+  }, [isOpen]);
+
+  const toggleEscuchar = () => {
+    if (!SpeechRecognitionClass) {
+      toast.error('Tu navegador no soporta dictado por voz. Probá con Chrome o Edge.');
+      return;
+    }
+    if (escuchando) {
+      recognitionRef.current?.stop();
+      return;
+    }
+    const recognition = new SpeechRecognitionClass();
+    recognition.lang = 'es-AR';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setTexto(prev => (prev ? `${prev} ${transcript}` : transcript));
+    };
+    recognition.onerror = (event: any) => {
+      if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        toast.error('No pude escuchar bien, probá de nuevo.');
+      }
+    };
+    recognition.onend = () => setEscuchando(false);
+    recognitionRef.current = recognition;
+    recognition.start();
+    setEscuchando(true);
+  };
 
   const handleEnviar = async (textoAEnviar?: string) => {
     const mensaje = (textoAEnviar ?? texto).trim();
@@ -149,6 +186,18 @@ export const AsistenteWidget = () => {
               onChange={e => setTexto(e.target.value)}
               onKeyDown={handleKeyDown}
             />
+            {SpeechRecognitionClass && (
+              <button
+                type="button"
+                onClick={toggleEscuchar}
+                title={escuchando ? 'Detener dictado' : 'Hablar'}
+                className={`p-2.5 rounded-xl border transition-colors shrink-0 ${
+                  escuchando ? 'bg-red-50 border-red-200 text-red-600 animate-pulse' : 'border-warm-200 text-warm-500 hover:border-brand-300 hover:text-brand-600'
+                }`}
+              >
+                <Mic className="w-4 h-4" />
+              </button>
+            )}
             <button onClick={() => handleEnviar()} disabled={isLoading || !texto.trim()} className="btn-primary py-2 px-3 shrink-0">
               <Send className="w-4 h-4" />
             </button>
