@@ -44,8 +44,8 @@ const TOOLS: Anthropic.Tool[] = [
       properties: {
         profesionalId: { type: 'string' },
         pacienteId: { type: 'string' },
-        fechaInicio: { type: 'string', description: 'ISO 8601, inicio del rango' },
-        fechaFin: { type: 'string', description: 'ISO 8601, fin del rango' }
+        fechaInicio: { type: 'string', description: 'ISO 8601 con offset -03:00, inicio del rango' },
+        fechaFin: { type: 'string', description: 'ISO 8601 con offset -03:00, fin del rango' }
       }
     }
   },
@@ -69,8 +69,8 @@ const TOOLS: Anthropic.Tool[] = [
       properties: {
         pacienteId: { type: 'string' },
         profesionalId: { type: 'string' },
-        fechaHoraInicio: { type: 'string', description: 'ISO 8601' },
-        fechaHoraFin: { type: 'string', description: 'ISO 8601' },
+        fechaHoraInicio: { type: 'string', description: 'ISO 8601 con offset -03:00 (hora de Argentina)' },
+        fechaHoraFin: { type: 'string', description: 'ISO 8601 con offset -03:00 (hora de Argentina)' },
         motivoConsulta: { type: 'string' }
       },
       required: ['pacienteId', 'profesionalId', 'fechaHoraInicio', 'fechaHoraFin']
@@ -83,8 +83,8 @@ const TOOLS: Anthropic.Tool[] = [
       type: 'object',
       properties: {
         turnoId: { type: 'string' },
-        fechaHoraInicio: { type: 'string', description: 'ISO 8601' },
-        fechaHoraFin: { type: 'string', description: 'ISO 8601' }
+        fechaHoraInicio: { type: 'string', description: 'ISO 8601 con offset -03:00 (hora de Argentina)' },
+        fechaHoraFin: { type: 'string', description: 'ISO 8601 con offset -03:00 (hora de Argentina)' }
       },
       required: ['turnoId', 'fechaHoraInicio', 'fechaHoraFin']
     }
@@ -156,9 +156,13 @@ export const chat = async (req: Request, res: Response) => {
       : `${usuario?.nombre || ''} ${usuario?.apellido || ''}`.trim() || 'el usuario';
 
     const ahora = new Date();
+    // Argentina no tiene horario de verano desde 2009: el offset -03:00 es
+    // fijo todo el año, así que no hace falta calcularlo dinámicamente.
+    const ahoraArgentina = `${ahora.toLocaleString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).replace(' ', 'T')}-03:00`;
     const systemPrompt = `Sos el asistente interno de agenda de EMUNÁ, un sistema de gestión para un centro de salud. Ayudás a ${nombreUsuario} (rol: ${rol}) a gestionar turnos y pacientes por chat, en español rioplatense, con respuestas breves y claras.
 
-Fecha y hora actual: ${ahora.toISOString()} (${ahora.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}).
+Fecha y hora actual en Argentina: ${ahoraArgentina} (${ahora.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Argentina/Buenos_Aires' })}).
+Todo el sistema opera en hora de Argentina (UTC-3). Cuando generes una fecha/hora para una herramienta (fechaHoraInicio, fechaHoraFin, fecha), escribila siempre con el offset explícito "-03:00" (ejemplo: 2026-12-21T14:00:00-03:00 son las 14:00 hora de Argentina) — nunca uses "Z" ni la dejes sin offset, para que no se interprete mal la hora.
 ${profesionalId ? `El profesionalId de quien te habla es "${profesionalId}" — usalo por defecto si no aclara de quién es el turno.` : ''}
 
 Reglas:

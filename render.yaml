@@ -16,6 +16,8 @@ services:
         sync: false # opcional: cargar a mano para habilitar el asistente de agenda
       - key: PORT
         value: 3000
+      - key: TZ
+        value: America/Argentina/Buenos_Aires
 
   # Frontend: sitio estático (build de React/Vite)
   - type: web

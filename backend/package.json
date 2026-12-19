@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "TZ=America/Argentina/Buenos_Aires tsx watch src/server.ts",
     "build": "npx prisma generate && tsc",
     "start": "node index.js"
   },
