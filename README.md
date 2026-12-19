@@ -79,9 +79,9 @@ El seed (`prisma/seed.ts`) crea un usuario administrador con usuario `psicologa`
 
 ## Despliegue en producción
 
-Hay dos caminos armados en el repo. **Se descartó InfinityFree y el hosting compartido básico de Hostinger**: ninguno de los dos ejecuta Node.js, solo sirven PHP/HTML estático.
+**Despliegue actual en vivo:** `https://clinica.jonaramdev.com`, con el método de la Opción B (Hostinger + Neon). Cualquier cambio en la rama `main` de `https://github.com/Jona727/clinica` se redespliega volviendo a correr el build desde el panel de Hostinger (no hace falta subir nada a mano).
 
-### Opción A: VPS propio con Docker (recomendado)
+### Opción A: VPS propio con Docker
 
 Todo el proyecto (backend, base de datos y frontend) corre junto en un mismo servidor, con `docker-compose.yml`. Sin límites de tiempo de inactividad, con disco persistente de verdad (los adjuntos de Historias Clínicas no se pierden).
 
@@ -121,15 +121,26 @@ Este proyecto está pensado para convivir con otros en el mismo VPS. Por eso el 
 
 Se probó localmente la arquitectura completa (proxy compartido + los tres contenedores del proyecto, con login de punta a punta pasando por Caddy, y confirmando que el backend y la base no son alcanzables desde la red del proxy) antes de dejarlo documentado acá.
 
-### Opción B: Render (backend + frontend) + Neon (base de datos) — gratis, sin VPS
+### Opción B: Hostinger (hosting compartido, Web App de Node.js) + Neon (base de datos) — método actualmente en producción
 
-Alternativa sin costo si preferís no administrar un servidor. El repo incluye `render.yaml` (Blueprint de Render) para levantar los dos servicios con un clic.
+El backend sirve también el frontend ya compilado desde el mismo origen (no hace falta un segundo subdominio ni configurar CORS). La base de datos vive en Neon porque **PostgreSQL no está disponible en hosting compartido/Cloud de Hostinger, solo en sus planes VPS** — por eso es un esquema híbrido.
 
-1. **Base de datos en Neon:** cuenta gratis en [neon.com](https://neon.com) (sin tarjeta), crear un proyecto, copiar la *connection string*.
-2. **Backend + Frontend en Render:** cuenta gratis en [render.com](https://render.com) (sin tarjeta), *New → Blueprint*, conectar el repo. Antes de confirmar, cargar `DATABASE_URL` en el servicio `emuna-clinica-backend` con la connection string de Neon.
-3. Cargar los datos iniciales una sola vez desde la *Shell* del servicio backend en Render: `npx tsx prisma/seed.ts`. Después, entrar con el usuario de prueba (ver sección de arriba) y **cambiar esa contraseña de inmediato**, antes de compartir la URL con nadie.
-4. Revisar la URL real que Render le asignó al backend (puede llevar un sufijo si el nombre ya estaba tomado) y, si no coincide con lo que espera `render.yaml`, actualizar `VITE_API_URL` en el servicio frontend.
+Requiere un plan Hostinger que soporte "Web Apps" de Node.js (Premium o superior).
 
-Después del primer despliegue, cada push a `main` redespliega solo.
+1. **Base de datos en Neon:** cuenta gratis en [neon.com](https://neon.com) (sin tarjeta), crear un proyecto, copiar la *connection string* (`DATABASE_URL`).
+2. **Compilar el frontend como parte del backend:** antes de desplegar, correr en la raíz del repo `npm run build:frontend` — compila `frontend/` y copia el resultado a `backend/public/`, que es lo que Express sirve como archivos estáticos (con fallback de SPA para las rutas de React Router). Hace falta commitear esa carpeta `backend/public/` porque Hostinger solo construye el directorio `backend/`.
+3. **Crear el sitio en hPanel:** Sitios web → Crear sitio → **Web App** (no PHP/WordPress) → elegir dominio o subdominio propio (un subdominio se crea como sitio aparte, no como subcarpeta) → Implementar desde **"URL del repositorio público"** (`https://github.com/Jona727/clinica`, rama `main`) — evita necesitar login de GitHub.
+4. **Configuración de build:**
+   - Directorio root: `backend`
+   - Comando de compilación: lo que ofrezca el desplegable (lee los scripts del `package.json` de la raíz del repo, no el de `backend/`, aunque el directorio root esté en `backend`) — con el `build` agregado en el `package.json` raíz alcanza.
+   - Archivo de entrada: `index.js` (el campo tiende a resetearse a este valor igual, así que el entry point del backend se llama así directamente)
+   - Variables de entorno: `DATABASE_URL` (Neon), `JWT_SECRET` (una clave larga, por ejemplo con `openssl rand -base64 48`), `ANTHROPIC_API_KEY` (opcional, solo si se usa el asistente de IA)
+5. Cargar los datos iniciales una sola vez por SSH (los datos de acceso están en hPanel → Avanzado → Acceso SSH): `cd` hasta la carpeta `nodejs` dentro de `~/domains/<tudominio>/hbuilds/current/` y correr `node node_modules/.bin/tsx prisma/seed.ts`. Después, entrar con el usuario de prueba (ver sección de arriba) y **cambiar esa contraseña de inmediato**, antes de compartir la URL con nadie.
 
-**Limitaciones del plan gratis:** tanto Render como Neon "duermen" con la inactividad (la primera carga después de un rato sin uso tarda 30-50 segundos en responder), y el disco del backend en Render **no es persistente** — los adjuntos de Historias Clínicas se perderían en cada redeploy. La Opción A (VPS) no tiene ninguna de estas dos limitaciones.
+Después del primer despliegue, cada vez que haya cambios en `main` hay que volver a correr el build desde el panel de Hostinger (no es automático como en Render).
+
+**Nota técnica:** el proceso en runtime de Hostinger no tiene `npx`/`npm` en el `PATH`, aunque el paso de build sí. Por eso `backend/index.js` ejecuta los binarios de Prisma con rutas absolutas (`execFileSync(process.execPath, [...])`) en vez de `npx`, para no depender del `PATH` del shell.
+
+#### Alternativa ya retirada: Render + Neon
+
+Se usó Render (backend + frontend, con `render.yaml`) como alternativa gratuita antes de migrar a Hostinger. Quedó retirada porque el plan gratuito de Render "duerme" con la inactividad y no tiene disco persistente (los adjuntos de Historias Clínicas se perderían en cada redeploy). El archivo `render.yaml` se mantiene en el repo por si en algún momento hiciera falta volver a usarlo, pero no es el método recomendado.
