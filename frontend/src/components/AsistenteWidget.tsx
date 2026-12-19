@@ -46,8 +46,11 @@ export const AsistenteWidget = () => {
     try {
       await enviarMensaje(mensaje);
     } catch (err: any) {
+      setTexto(mensaje);
       if (err.response?.status === 503) {
         toast.error('El asistente todavía no está configurado (falta la clave de Anthropic en el servidor).');
+      } else if (err.code === 'ECONNABORTED') {
+        toast.error('El asistente tardó demasiado en responder. Probá de nuevo.');
       } else {
         toast.error(err.response?.data?.message || 'No pude procesar el mensaje, probá de nuevo.');
       }
