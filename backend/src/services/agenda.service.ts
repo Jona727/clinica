@@ -175,6 +175,84 @@ export const reprogramarTurno = async (centroMedicoId: string, turnoId: string, 
   });
 };
 
+const pad = (n: number) => n.toString().padStart(2, '0');
+const minutosAHora = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+
+export const resumenAgendaDia = async (centroMedicoId: string, profesionalId: string, fecha: string) => {
+  const profesional = await prisma.profesional.findFirst({
+    where: { id: profesionalId, usuario: { centroMedicoId } },
+    select: {
+      nombre: true, apellido: true,
+      disponibilidades: { select: { diaSemana: true, horaInicio: true, horaFin: true } }
+    }
+  });
+  if (!profesional) throw new ErrorDeAgenda('No encuentro ese profesional. Consultá listar_profesionales.');
+
+  const inicioDia = new Date(`${fecha}T00:00:00`);
+  if (isNaN(inicioDia.getTime())) throw new ErrorDeAgenda('Fecha inválida, usá formato AAAA-MM-DD.');
+  const finDia = new Date(`${fecha}T23:59:59`);
+
+  const turnos = await prisma.turno.findMany({
+    where: {
+      profesionalId,
+      estado: { notIn: ['CANCELADO'] },
+      fechaHoraInicio: { gte: inicioDia, lte: finDia }
+    },
+    select: {
+      id: true, fechaHoraInicio: true, fechaHoraFin: true, estado: true, motivoConsulta: true,
+      paciente: { select: { nombre: true, apellido: true } }
+    },
+    orderBy: { fechaHoraInicio: 'asc' }
+  });
+
+  const diaSemana = inicioDia.getDay();
+  const disponibilidadDelDia = profesional.disponibilidades
+    .filter(d => d.diaSemana === diaSemana)
+    .sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
+
+  const huecosLibres: { inicio: string; fin: string }[] = [];
+  for (const bloque of disponibilidadDelDia) {
+    const [hI, mI] = bloque.horaInicio.split(':').map(Number);
+    const [hF, mF] = bloque.horaFin.split(':').map(Number);
+    let cursorMin = hI * 60 + mI;
+    const finBloqueMin = hF * 60 + mF;
+
+    const turnosDelBloque = turnos.filter(t => {
+      const mins = t.fechaHoraInicio.getHours() * 60 + t.fechaHoraInicio.getMinutes();
+      return mins >= cursorMin && mins < finBloqueMin;
+    });
+
+    for (const turno of turnosDelBloque) {
+      const inicioTurnoMin = turno.fechaHoraInicio.getHours() * 60 + turno.fechaHoraInicio.getMinutes();
+      if (inicioTurnoMin > cursorMin) {
+        huecosLibres.push({ inicio: minutosAHora(cursorMin), fin: minutosAHora(inicioTurnoMin) });
+      }
+      const finTurnoMin = turno.fechaHoraFin.getHours() * 60 + turno.fechaHoraFin.getMinutes();
+      cursorMin = Math.max(cursorMin, finTurnoMin);
+    }
+
+    if (cursorMin < finBloqueMin) {
+      huecosLibres.push({ inicio: minutosAHora(cursorMin), fin: minutosAHora(finBloqueMin) });
+    }
+  }
+
+  return {
+    profesional: `${profesional.nombre} ${profesional.apellido}`,
+    fecha,
+    disponibilidadConfigurada: disponibilidadDelDia.length > 0,
+    cantidadTurnos: turnos.length,
+    turnos: turnos.map(t => ({
+      id: t.id,
+      hora: minutosAHora(t.fechaHoraInicio.getHours() * 60 + t.fechaHoraInicio.getMinutes()),
+      horaFin: minutosAHora(t.fechaHoraFin.getHours() * 60 + t.fechaHoraFin.getMinutes()),
+      estado: t.estado,
+      paciente: `${t.paciente.nombre} ${t.paciente.apellido}`,
+      motivoConsulta: t.motivoConsulta
+    })),
+    huecosLibres
+  };
+};
+
 export const cancelarTurno = async (centroMedicoId: string, turnoId: string) => {
   const turno = await prisma.turno.findFirst({ where: { id: turnoId, paciente: { centroMedicoId } } });
   if (!turno) throw new ErrorDeAgenda('No encuentro ese turno.');
