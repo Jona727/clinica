@@ -11,6 +11,11 @@
 // Prisma por su ruta absoluta dentro de node_modules, con el mismo
 // ejecutable de Node que ya está corriendo este script — sin pasar por
 // una shell ni depender de ningún PATH.
+// El servidor corre en UTC por defecto en la mayoría de los hostings,
+// pero toda la lógica de horarios (disponibilidad, turnos, agenda) asume
+// hora de Argentina. Fijarla acá evita un desfasaje de 3 horas.
+process.env.TZ = 'America/Argentina/Buenos_Aires';
+
 const { execFileSync } = require('child_process');
 const path = require('path');
 

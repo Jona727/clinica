@@ -29,6 +29,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
       PORT: 3000
+      TZ: America/Argentina/Buenos_Aires
     volumes:
       # Los adjuntos de Historias Clínicas quedan en un volumen propio:
       # sobreviven a reinicios y reconstrucciones del contenedor.
