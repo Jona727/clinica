@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Send, User, RotateCcw, X, MessageCircle } from 'lucide-react';
+import { Bot, Send, User, RotateCcw, X } from 'lucide-react';
 import { useAsistente } from '../hooks/useAsistente';
 import toast from 'react-hot-toast';
 
@@ -158,7 +158,7 @@ export const AsistenteWidget = () => {
         className="w-14 h-14 rounded-full bg-warm-900 text-white shadow-xl flex items-center justify-center hover:bg-warm-800 transition-colors shrink-0"
         title="Asistente de Agenda"
       >
-        {isOpen ? <X className="w-6 h-6" /> : <MessageCircle className="w-6 h-6" />}
+        {isOpen ? <X className="w-6 h-6" /> : <Bot className="w-6 h-6" />}
       </button>
     </div>
   );
