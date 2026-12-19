@@ -6,7 +6,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "build": "npm --prefix backend run build",
-    "start": "npm --prefix backend run start"
+    "start": "npm --prefix backend run start",
+    "build:frontend": "npm --prefix frontend install && npm --prefix frontend run build && rm -rf backend/public && cp -r frontend/dist backend/public"
   },
   "keywords": [],
   "author": "",
