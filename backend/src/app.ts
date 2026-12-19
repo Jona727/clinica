@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import path from 'path';
 
 // Configurar variables de entorno
 dotenv.config();
@@ -43,5 +44,17 @@ app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/auditoria', auditoriaRoutes);
 app.use('/api/derivaciones', derivacionesRoutes);
 app.use('/api/asistente', asistenteRoutes);
+
+// Sirve el build del frontend (React/Vite) desde el mismo backend, para no
+// necesitar un segundo subdominio ni configurar CORS entre dos orígenes.
+// Se arma con "npm run build:frontend" (ver package.json) y se commitea
+// el resultado — en este hosting no hay forma de compilar el frontend por
+// separado durante el deploy, así que se compila una vez acá y se sube ya
+// compilado.
+const frontendPublicPath = path.join(__dirname, '../public');
+app.use(express.static(frontendPublicPath));
+app.get(/^(?!\/api).*/, (req, res) => {
+  res.sendFile(path.join(frontendPublicPath, 'index.html'));
+});
 
 export default app;
